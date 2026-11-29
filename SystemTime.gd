@@ -15,10 +15,6 @@ static func global_init() -> void:
 	ClockNode.name = "SystemTimeNode";
 	ClockNode.process_mode = Node.PROCESS_MODE_ALWAYS;
 	GlobalControl.root.add_child.call_deferred(ClockNode);
-	for i : int in 200:
-		print(dayRatio(PI/180*23.5, -PI/2+PI/200*i))
-	for i : int in 3:
-		print(i)
 static func timeAsArray() -> PackedInt32Array:
 	var result : PackedInt32Array = []
 	result.resize(3);
@@ -85,14 +81,22 @@ static func getLightProportion(time : float, ratio : float)->float:
 
 ## Get the POSITION of the sun based on tilt, time, and latitude.
 static func getSunPosition(axialTilt : float, latitude :float, time : float)->Vector3:
-	var axisDir : Vector3 = Vector3.FORWARD.rotated(Vector3.LEFT, axialTilt)
-	var result : Vector3 = Vector3.DOWN.rotated(Vector3.LEFT, axialTilt+latitude);
-	return result.rotated(axisDir, fmod(-2*PI/24*time, 2*PI));
-## Get the rotation of the sun. Make sure the DirectionalLight is in ZXY order (or ensure Z is processed first)
-static func getSunRotation(axialTilt : float, latitude :float, time : float)->Vector3:
-	var vec : Vector3 = getSunPosition(axialTilt, latitude, time);
-	var result : Vector3 = Vector3(-asin(vec[1]), atan2(vec[0],vec[2]), 0)
-	return result
+	var axisDir : Vector3 = Quaternion(Vector3.LEFT, axialTilt)*Vector3.FORWARD;
+	var result : Vector3 = Quaternion(Vector3.LEFT, axialTilt+latitude)*Vector3.DOWN;
+	result = Quaternion(axisDir, fmod(-2*PI/24*(time-12), 2*PI))*result;
+	return result;
+#	var axisDir : Vector3 = Vector3.FORWARD.rotated(Vector3.LEFT, axialTilt)
+#	var result : Vector3 = Vector3.DOWN.rotated(Vector3.LEFT, axialTilt+latitude);
+#	return result.rotated(axisDir, fmod(-2*PI/24*time, 2*PI));
+## Get a quaternion referring to the rotation of the sun
+## TODO This can probably be simplified... how?
+static func getSunQuat(axialTilt : float, time : float) -> Quaternion:
+	var axisDir : Vector3 = Quaternion(Vector3.LEFT, axialTilt)*Vector3.FORWARD;
+	return Quaternion(axisDir, time)#fmod(-2*PI*time, 2*PI));
+## Following convention of axial tilt is positive when the north pole points towards the sun.
+static func getSunBaseQ(axialTilt : float, latitude : float) -> Quaternion:
+	var result : Quaternion = Quaternion(Vector3.RIGHT, PI/2+latitude-axialTilt);
+	return result;
 ## Directly compute light power 
 ##TODO Fix so that it isn't black at low angles.
 static func getLightPower(angle : Vector3)->float:
