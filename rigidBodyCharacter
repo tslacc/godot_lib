@@ -1,0 +1,11 @@
+##Ground normal known from test movement
+##Move intention = flat move.slide(ground)
+##Vertical component = lin.velocity.project(ground)
+##Horizontal component = lin.velocity.slide(ground)
+##Boost friction dir = - h.component.slide(moveintention)
+##  If no move intention, friction dir = -h.component
+##Apply force(forcePower*frictionDir)
+##  Acceleration can't exceed the velocity in one frame so
+##  F_addGround(maximum) = mass * acc = mass * velocity / delta
+##  Optimize as mass / delta only needs to be calculated when mass is changed
+##Overshoot correction min(force required to one frame reduction, actual reduction)
