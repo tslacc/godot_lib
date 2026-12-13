@@ -11,7 +11,7 @@ static var dict : Dictionary[StringName, MemoryObject];
 static var dictData : Dictionary[StringName, Variant];
 
 ## Autosave object.
-static var autoSave : saveObj = saveObj.new("Memory");
+static var autoSave : localSaveObj = localSaveObj.new("Memory");
 
 ## Autoregistration method.
 ## [br]Sets the memory if the last read file contains a match.
@@ -22,7 +22,7 @@ static func registerMemoryObject(name : StringName, mem : MemoryObject) -> void:
 		dict.set(name, mem);
 
 ## Local member class for autosaves. For use only in this class.
-class saveObj extends AutosaveObject:
+class localSaveObj extends SaveHandler.AutosaveObject:
 	func getData() -> Variant:
 		for key : StringName in Memory.dict.keys():
 			Memory.dictData.set(key, Memory.dict.get(key).data);
@@ -37,11 +37,14 @@ class saveObj extends AutosaveObject:
 				Memory.dict.get(key).data = Memory.dictData.get(key);
 			
 ## Memory class for autoregistration. For use by other classes.
-@abstract class MemoryObject extends RefCounted:
+class MemoryObject extends RefCounted:
 	func _init(name : StringName) -> void:
 		Memory.registerMemoryObject(name, self);
-	var data : Variant:
+	var data : PackedByteArray:
 		get = getData,
 		set = setData;
-	@abstract func getData() -> Variant;
-	@abstract func setData(v : Variant) -> void;
+	func getData() -> PackedByteArray:
+		return data;
+	func setData(v : Variant) -> void:
+		if(v is PackedByteArray):
+			data = v;
