@@ -35,19 +35,17 @@ class CameraRigCharacter3D extends AbstractCameraRig3D:
 			rotation.x = clamp(rotation.x-inputVec[1]*0.001, -PI/2, PI/2);
 
 static var invertVertical : bool = false;
+static var invertHorizontal : bool = false;
 static func global_init() -> void:
-	invertVerticalObj.new("Invert Vertical", Settings.CATEGORY.CAMERA);
-	foo.new("DropdownOption", Settings.CATEGORY.GAME)
+	invertVerticalObj.new(&"Invert Vertical", Settings.CATEGORY.CAMERA);
+	invertHorizontalObj.new(&"Invert Horizontal", Settings.CATEGORY.CAMERA);
 class invertVerticalObj extends Settings.SettingStandard:
 	func getData() -> bool:
 		return Cameras.invertVertical;
 	func setData(v : Variant) -> void:
 		Cameras.invertVertical = v as bool;
-class foo extends Settings.SettingDropdown:
-	var internal : int = 0;
-	func getData() -> int:
-		return internal;
+class invertHorizontalObj extends Settings.SettingStandard:
+	func getData() -> bool:
+		return Cameras.invertHorizontal;
 	func setData(v : Variant) -> void:
-		internal = v as int;
-	func getOptions() -> PackedStringArray:
-		return ["Option1", "Option2", "Another option", "A very long option that might be a little too long for this box"]
+		Cameras.invertHorizontal = v as bool;

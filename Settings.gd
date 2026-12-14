@@ -1,4 +1,5 @@
 ## Define all the settings for the game.
+## [br] To define a new setting, extend or instantiate any of [Settings.SettingStandard], [Settings.SettingDropdown], or [Settings.SettingKeymap].
 @abstract class_name Settings extends RefCounted
 
 enum CATEGORY {
@@ -15,6 +16,9 @@ static var camera : Dictionary[StringName, Setting] = {};
 static var audio : Dictionary[StringName, Setting] = {};
 static var keymap : Dictionary[StringName, Setting] = {};
 
+## Does nothing but ensure that types are finalized early.
+static func global_init() -> void:
+	return;
 @abstract class Setting extends RefCounted:
 	var data : Variant:
 		get = getData, set = setData;
@@ -27,13 +31,12 @@ static var keymap : Dictionary[StringName, Setting] = {};
 		data = default;
 	@abstract func getData() -> Variant;
 	@abstract func setData(v : Variant) -> void;
-
 ## For handling basic types like int, float.
 @abstract class SettingStandard extends Setting:
 	var args : Dictionary[StringName, Variant];
 	func _init(name : StringName, c : CATEGORY, newArgs : Dictionary[StringName, Variant] = {}) -> void:
 		args = newArgs;
-		super(name, c)
+		super(name, c);
 ## For handling settings with Dropdowns.
 @abstract class SettingDropdown extends Setting:
 	@abstract func getOptions() -> PackedStringArray;
@@ -67,7 +70,8 @@ class SettingKeymap extends Setting:
 		return;
 	## Causes an infinite loop if this function is declared above setData TODO investigate
 	func getData() -> Key:
-		return keycode;		
+		return keycode;	
+
 ## Save the object and add widgets.
 static func registerSetting(name : StringName, cat : CATEGORY, setting : Setting) -> void:
 	match cat:
@@ -76,11 +80,11 @@ static func registerSetting(name : StringName, cat : CATEGORY, setting : Setting
 		CATEGORY.GRAPHICS:
 			Settings.graphics.set(name, setting);
 		CATEGORY.CAMERA:
-			Settings.graphics.set(name, setting);
+			Settings.camera.set(name, setting);
 		CATEGORY.AUDIO:
-			Settings.graphics.set(name, setting);
+			Settings.audio.set(name, setting);
 		CATEGORY.KEYMAP:
-			Settings.graphics.set(name, setting);
+			Settings.keymap.set(name, setting);
 	SettingsContainerObj.registerSetting(name, cat, setting);
 
 class SettingsController extends MarginContainer:
@@ -160,6 +164,7 @@ class SettingsController extends MarginContainer:
 			match typeof(setting.data):
 				TYPE_INT:
 					(subControl as SpinBox).value = setting.data;
+					(subControl as SpinBox).step = 1;
 				TYPE_FLOAT:
 					(subControl as SpinBox).value = setting.data;
 				TYPE_BOOL:
@@ -193,8 +198,6 @@ class KeymapButton extends Button:
 				awaitInput(false);
 	func setKeyText() -> void:
 		text = OS.get_keycode_string(setting.data as Key);
-		print("Retrieved setting data as %s: %s"%[setting.prettyName, setting.data])
-		var foo : int = 0;
 	func _input(event: InputEvent) -> void:
 		if !(event is InputEventKey):
 			return;
@@ -246,3 +249,35 @@ static func setShowSettings(b : bool = false) -> void:
 	else:
 		GlobalControl.tree.paused = false;
 		GlobalControl.root.remove_child(SettingsContainerObj);
+
+## Visually update every setting in every category.
+static func visualUpdateAll() -> void:
+	for i : int in SettingsContainerObj.tabsVboxes.size():
+		for s : SettingsController in SettingsContainerObj.tabsVboxes[i].get_children():
+			s.updateDisplay();
+
+## Write all settings to [param path]
+static func writeToFile(path : StringName = GlobalControl.SETTINGS_PATH)->void:
+	var f : ConfigFile = ConfigFile.new();
+	var data : Array[Dictionary] = [game, graphics, camera, audio, keymap];
+	for i : int in data.size():
+		for j : int in data[i].keys().size():
+			f.set_value((CATEGORY.keys()[i] as String), (data[i].keys()[j] as String), (data[i].get(data[i].keys()[j]) as Setting).getData());
+	var e : Error = f.save(path);
+	if(e!=OK):
+		printerr("File write error %s\n%s"%[error_string(e), get_stack()]);
+
+## Load all currently existing settings from [param path]
+static func loadFromFile(path : StringName = GlobalControl.SETTINGS_PATH)->void:
+	var f : ConfigFile = ConfigFile.new();
+	var e : Error = f.load(path);
+	var data : Array[Dictionary] = [game, graphics, camera, audio, keymap];
+	if(e!=OK):
+		printerr("File load error %s\n%s"%[error_string(e), get_stack()]);
+		return;
+	for section : StringName in f.get_sections():
+		var sectionInt : int = CATEGORY.get(section);
+		for key : StringName in f.get_section_keys(section):
+			if(sectionInt < data.size() && data[sectionInt].has(key)):
+				(data[sectionInt].get(key) as Setting).setData(f.get_value(section, key));
+	visualUpdateAll();
