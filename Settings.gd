@@ -72,6 +72,16 @@ class SettingKeymap extends Setting:
 	func getData() -> Key:
 		return keycode;	
 
+## Exposes [ProjectSettings] settings.
+class SettingProjectSettings extends Settings.SettingStandard:
+	var settingName : StringName = &"";
+	func _init(projectSettingIdentifier : StringName, name : StringName, c : CATEGORY, newArgs : Dictionary[StringName, Variant] = {}) -> void:
+		settingName = projectSettingIdentifier;
+		super(name, c, newArgs);
+	func getData() -> Variant:
+		return ProjectSettings.get_setting(settingName);
+	func setData(v : Variant)->void:
+		ProjectSettings.set_setting(settingName, v);
 ## Save the object and add widgets.
 static func registerSetting(name : StringName, cat : CATEGORY, setting : Setting) -> void:
 	match cat:
@@ -113,17 +123,18 @@ class SettingsController extends MarginContainer:
 		label.text = displayName;
 		label.size_flags_stretch_ratio = 3;
 		hbox.add_child(label);
+		var data : Variant = setting.data;
 		if(setting is SettingStandard):
 			match typeof(setting.data):
 				TYPE_INT:
 					subControl = SpinBox.new();
 					(subControl as SpinBox).alignment = HORIZONTAL_ALIGNMENT_CENTER;
-					(subControl as SpinBox).value = setting.data;
+					(subControl as SpinBox).value = data;
 					(subControl as SpinBox).value_changed.connect(setting.setData);
 				TYPE_FLOAT:
 					subControl = SpinBox.new();
 					(subControl as SpinBox).alignment = HORIZONTAL_ALIGNMENT_CENTER;
-					(subControl as SpinBox).value = setting.data;
+					(subControl as SpinBox).value = data;
 					(subControl as SpinBox).value_changed.connect(setting.setData);
 				TYPE_BOOL:
 					subControl = Button.new();
@@ -136,8 +147,9 @@ class SettingsController extends MarginContainer:
 					subControl.set(key, (setting as SettingStandard).args.get(key));
 		elif (setting is SettingDropdown):
 			subControl = OptionButton.new();
+			(subControl as OptionButton).alignment = HORIZONTAL_ALIGNMENT_CENTER;
 			var options : PackedStringArray = (setting as SettingDropdown).getOptions();
-			(subControl as OptionButton).selected = setting.data;
+			(subControl as OptionButton).selected = data;
 			for s : StringName in options:
 				(subControl as OptionButton).add_item(s);
 			(subControl as OptionButton).item_selected.connect(setting.setData);
@@ -216,10 +228,11 @@ class SettingsContainer extends Panel:
 	var tabs : Array[ScrollContainer];
 	var tabsVboxes : Array[VBoxContainer];
 	func _init() -> void:
+		name = &"SettingsPanel";
 		process_mode = Node.PROCESS_MODE_ALWAYS;
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);
 		
-		tabContainer = TabContainer.new();
+		tabContainer = libcommoncontrols.LCCTabContainer.new();
 		add_child(tabContainer);
 		for i : int in 4:
 			tabContainer.set_anchor(i, ANCHORS_TABCONTAINER[i]);
@@ -227,7 +240,7 @@ class SettingsContainer extends Panel:
 		tabsVboxes.resize(Settings.CATEGORY.size());
 		for i: int in Settings.CATEGORY.size():
 			tabs[i] = (ScrollContainer.new());
-			tabs[i].name = CATEGORY.keys()[i];
+			tabs[i].name = (CATEGORY.keys()[i] as String).to_pascal_case();
 			tabContainer.add_child(tabs[i]);
 	
 			tabsVboxes[i] = VBoxContainer.new();
@@ -235,20 +248,6 @@ class SettingsContainer extends Panel:
 			tabsVboxes[i].size_flags_horizontal = Control.SIZE_EXPAND_FILL;
 	func registerSetting(newName : StringName, cat : CATEGORY, newSetting : Setting)->void:
 		tabsVboxes[cat].add_child(SettingsController.new(newName, newSetting));
-	## Esc handling
-	func _input(event: InputEvent) -> void:
-		if(event is InputEventKey):
-			if(event.is_action_pressed(&"ui_cancel")):
-				Settings.setShowSettings(false);
-				GlobalControl.root.set_input_as_handled();
-	
-static func setShowSettings(b : bool = false) -> void:
-	if b && !SettingsContainerObj.is_inside_tree():
-		GlobalControl.tree.paused = true;
-		GlobalControl.root.add_child(SettingsContainerObj);
-	else:
-		GlobalControl.tree.paused = false;
-		GlobalControl.root.remove_child(SettingsContainerObj);
 
 ## Visually update every setting in every category.
 static func visualUpdateAll() -> void:

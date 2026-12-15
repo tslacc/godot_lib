@@ -22,19 +22,17 @@ static func _static_init() -> void:
 	root = tree.root;
 	## HACK Done here to avoid error
 	## "Finalizing a GDType from a subtype from another thread."
-	Audio.global_init();
+	AudioControl.global_init();
+	
 	## Basic library initialization: this should not rely on custom user data.
 	## Trigger static initializers only for jobs that can be done in async.
 	var preinitialization_jobs : Array[Callable] = [
+		GraphicsControl.global_init,
 		LevelController.global_init,
-		LibChemical.boot_init,
-		## TODO Implement
-		LibItemDefs.boot_init,
 		Keymap.global_init,
 		Cameras.global_init,
 		SystemTime.global_init,
 		AudioLibrary.global_init,
-		##TODO Initialize Player 
 		Player.global_init
 	]
 	var postJob : Callable = tree.change_scene_to_file.bind("res://Assets/Scenes/title/title.tscn");

@@ -1,55 +1,73 @@
+## Loads audio files and generates their corresponding [AudioStreamPlayer]s.
 @abstract class_name AudioLibrary extends RefCounted
 
 ## Valid audio files.
 const AUDIOEXTENSIONS : PackedStringArray = ["mp3", "wav", "ogg"];
+const AUTOAPPENDS : PackedStringArray = [".remap", ".import"];
 ## Audio library path
 const SFXPATH : StringName = "res://Assets/common/sound/sfx/"
 ## Contains an array of [AudioStreamPlayer]
-static var audiolist : Dictionary[StringName, AudioStreamPlayer];
+static var sfxList : Dictionary[StringName, AudioStreamPlayer];
 ## Root node.
-static var root : Node;
+static var sfxRoot : Node;
 ## Called from GlobalControl at boot time.
 static func global_init() -> void:
-	root = Node.new();
-	root.name = &"Audio";
-	GlobalControl.root.add_child.call_deferred(root);
-	loadFiles(SFXPATH);
+	sfxRoot = Node.new();
+	sfxRoot.name = &"Audio_SFX";
+	GlobalControl.root.add_child.call_deferred(sfxRoot);
+	loadSFX();
 
-static func loadFiles(path : StringName)->void:
+## Load sfx from [param path] and write to [member sfxList].
+static func loadSFX(path : StringName = SFXPATH)->void:
 	for subpath : StringName in DirAccess.get_files_at(path):
+		for ext : StringName in AUTOAPPENDS:
+			subpath = subpath.trim_suffix(ext);
 		if AUDIOEXTENSIONS.has(subpath.get_extension()):
-			var newPlayer : AudioObject = AudioObject.initWithPath(path+subpath);
-			if(newPlayer!=null):
-				##DEBUG
-				newPlayer.name = subpath.trim_suffix(&"."+subpath.get_extension());
-				registerSound(subpath.trim_suffix(&"."+subpath.get_extension()), newPlayer)
+			var filename : StringName = subpath.trim_suffix(&"."+subpath.get_extension());
+			if(!sfxList.has(filename)):
+				var newPlayer : SFXObject = SFXObject.new(path+subpath);
+				if(newPlayer!=null):
+					newPlayer.name = filename;
+					registerSound(filename, newPlayer)
+				
+## Rebuild the audio library in cases where the sound resources have changed, i.e. when a new PCK is read.
+static func deregisterAllSounds()->void:
+	for k : StringName in sfxList.keys():
+		deregisterSound(k);
 ## Template for making new audio players.
-class AudioObject extends AudioStreamPlayer:
-	func _init() -> void:
+class SFXObject extends AudioStreamPlayer:
+	func _init(path : StringName) -> void:
+		name = path.get_file().trim_suffix(&"."+path.get_extension());
 		max_polyphony = 16;
 		bus = &"SFX";
-	## Initialize object from a path. Return null if the path is not valid.
-	static func initWithPath(path : StringName) -> AudioObject:
 		if AudioLibrary.AUDIOEXTENSIONS.has(path.get_extension()):
-			var newStream : Resource = load(path);
-			if (!(newStream is AudioStream)):
-				return null;
-			var newPlayer : AudioObject = AudioObject.new();
-			newPlayer.stream = newStream;
-			return newPlayer;
-		return null;
-
+			var newStream : AudioStream;
+			match path.get_extension():
+				&"mp3":
+					newStream = AudioStreamMP3.load_from_file(path);
+				&"ogg":
+					newStream = AudioStreamOggVorbis.load_from_file(path);
+				&"wav":
+					newStream = AudioStreamWAV.load_from_file(path);
+			if(newStream==null):
+				return;
+			stream = newStream;
+		
+	
+		
 ## Register a sound by name.
 static func registerSound(name : StringName, player : AudioStreamPlayer) -> void:
-	if(!audiolist.has(name)):
-		audiolist.set(name, player);
-		root.add_child(player);
+	if(!sfxList.has(name)):
+		sfxList.set(name, player);
+		sfxRoot.add_child.call_deferred(player);
 
 static func deregisterSound(name : StringName)->void:
-	if(audiolist.has(name)):
-		root.remove_child(audiolist.get(name) as AudioStreamPlayer);
-		audiolist.erase(name);
+	if(sfxList.has(name)):
+		var subject : AudioStreamPlayer = sfxList.get(name);
+		sfxRoot.remove_child(subject as AudioStreamPlayer);
+		subject.queue_free();
+		sfxList.erase(name);
 
 static func playSound(name : StringName)->void:
-	if(audiolist.has(name)):
-		(audiolist.get(name) as AudioStreamPlayer).play();
+	if(sfxList.has(name)):
+		(sfxList.get(name) as AudioStreamPlayer).play();
