@@ -1,4 +1,5 @@
 ## Data structure for the player.
+## There can only be one primary Player, and as such Player should not be multiple objects.
 @abstract class_name Player extends RefCounted
 
 ## Object for autosave registration.
@@ -23,9 +24,11 @@ static func global_init() -> void:
 	const bodyScene3D : PackedScene = preload("res://Assets/common/char/character_body_3d.tscn")
 	##TODO Fix body initialization with camera to be sane
 	Player.body3D = bodyScene3D.instantiate();
-	Player.camera3D = Cameras.CameraRigCharacter3D.new(Cameras.Camera3DCharacter.new(), body3D);
+	Player.camera3D = Cameras.CameraRigCharacter3D.new(body3D);
 	Player.body3D.cameraRig = camera3D;
 	Player.pauseMenu = PauseMenu.new();
+	Player.inventory_int = [];
+	Player.inventory_int.resize(8);
 	
 static func addPlayer3D() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -37,6 +40,10 @@ static func requestPauseMenu(b : bool = true) -> void:
 		Player.root.add_child.call_deferred(Player.pauseMenu);
 	else:
 		Player.root.remove_child.call_deferred(Player.pauseMenu);
+static func collectItem(id : int)->void:
+	Player.inventory_int[id]+=1;
+	print("Collected item %s\n%s"%[id, Player.inventory_int]);
+	return;
 class PauseMenu extends Node:
 	func _init() -> void:
 		name = &"Pause_Menu";
