@@ -12,8 +12,7 @@ class saveObj extends SaveHandler.AutosaveObject:
 		return 0;
 
 static var root : Node;
-static var camera3D : Cameras.AbstractCameraRig3D;
-static var body3D : RigidBody3DCharacter;
+static var character3D : Character3D;
 static var inventory_int : PackedInt32Array;
 static var pauseMenu : PauseMenu; 
 ## TODO This should not immediately create a generic player, fix
@@ -21,19 +20,16 @@ static func global_init() -> void:
 	Player.root = Node.new();
 	Player.root.name = &"Player";
 	GlobalControl.root.add_child.call_deferred(Player.root);
-	const bodyScene3D : PackedScene = preload("res://Assets/common/char/character_body_3d.tscn")
-	##TODO Fix body initialization with camera to be sane
-	Player.body3D = bodyScene3D.instantiate();
-	Player.camera3D = Cameras.CameraRigCharacter3D.new(body3D);
-	Player.body3D.cameraRig = camera3D;
+	Player.character3D = Character3D.new();
+	
 	Player.pauseMenu = PauseMenu.new();
 	Player.inventory_int = [];
 	Player.inventory_int.resize(8);
 	
 static func addPlayer3D() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	Player.root.add_child(Player.body3D);
-	Player.root.add_child(Player.camera3D);
+	Player.root.add_child(character3D);
+	
 static func requestPauseMenu(b : bool = true) -> void:
 	##TODO check if player is allowed to pause?
 	if(b):
@@ -52,11 +48,11 @@ class PauseMenu extends Node:
 	## Add child when entering the tree to avoid accidental reuse of the settings container.
 	func _enter_tree() -> void:
 		GlobalControl.tree.paused = true;
-		add_child.call_deferred(Settings.SettingsContainerObj);
+		add_child.call_deferred(Settings.settingsContainerInstance);
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE;
 	func _exit_tree() -> void:
 		GlobalControl.tree.paused = false;
-		remove_child.call_deferred(Settings.SettingsContainerObj);
+		remove_child.call_deferred(Settings.settingsContainerInstance);
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED;
 	func _unhandled_key_input(event: InputEvent) -> void:
 		if(event.is_action_pressed(&"ui_cancel")):

@@ -9,6 +9,8 @@ enum CATEGORY {
 	AUDIO,
 	KEYMAP
 }
+# The visual object for manipulating settings.
+static var settingsContainerInstance : SettingsContainer = SettingsContainer.new();
 ## Settings related to gameplay.
 static var game : Dictionary[StringName, Setting] = {};
 static var graphics : Dictionary[StringName, Setting] = {};
@@ -19,36 +21,55 @@ static var keymap : Dictionary[StringName, Setting] = {};
 ## Does nothing but ensure that types are finalized early.
 static func global_init() -> void:
 	return;
+
+## A default setting.
 @abstract class Setting extends RefCounted:
 	var data : Variant:
 		get = getData, set = setData;
 	var default : Variant;
 	## Default value is set at initialization, so ensure that this is called before loading any files.
-	func _init(name : StringName, c : CATEGORY) -> void:
+	func _init(internalName : StringName, prettyName : StringName, c : CATEGORY, args : Dictionary[StringName, Variant] = {}) -> void:
 		default = getData();
-		Settings.registerSetting(name, c, self);
+		match c:
+			CATEGORY.GAME:
+				Settings.game.set(internalName, self);
+			CATEGORY.GRAPHICS:
+				Settings.graphics.set(internalName, self);
+			CATEGORY.CAMERA:
+				Settings.camera.set(internalName, self);
+			CATEGORY.AUDIO:
+				Settings.audio.set(internalName, self);
+			CATEGORY.KEYMAP:
+				Settings.keymap.set(internalName, self);
+		Settings.settingsContainerInstance.registerSetting(prettyName, c, self, args);
+	## Set the value to stored default.
 	func setDefault() -> void:
 		data = default;
 	@abstract func getData() -> Variant;
 	@abstract func setData(v : Variant) -> void;
-## For handling basic types like int, float.
-@abstract class SettingStandard extends Setting:
-	var args : Dictionary[StringName, Variant];
-	func _init(name : StringName, c : CATEGORY, newArgs : Dictionary[StringName, Variant] = {}) -> void:
-		args = newArgs;
-		super(name, c);
 ## For handling settings with Dropdowns.
 @abstract class SettingDropdown extends Setting:
 	@abstract func getOptions() -> PackedStringArray;
+## For setting properties on a class instead of an instance.
+class SettingGDScriptProperty extends Setting:
+	var targetScript : GDScript = null;
+	var propertyName : StringName = &"";
+	func _init(newScript : GDScript, newPropertyName : StringName, prettyName : StringName, c : CATEGORY, args : Dictionary[StringName, Variant] = {}) -> void:
+		targetScript = newScript;
+		propertyName = newPropertyName;
+		super(newPropertyName, prettyName, c, args);
+	func getData() -> Variant:
+		return targetScript.get(propertyName);
+	func setData(v : Variant) -> void:
+		targetScript.set(propertyName, v);
+		
 ## For handling Keymaps; necessary since Keymaps may not necessarily be in the Keymap category.
 ## [br] Functionally, this is a bare Setting that only handles integers.
 class SettingKeymap extends Setting:
 	var action : StringName = &"";
-	var prettyName : StringName = &"";
 	var keycode : Key = KEY_NONE;
 	func _init(actionName : StringName, newPrettyName : StringName, defaultKey : Key = KEY_NONE, c : CATEGORY = CATEGORY.KEYMAP)->void:
 		action = actionName;
-		prettyName = newPrettyName;
 		if(!InputMap.has_action(actionName)):
 			InputMap.add_action(actionName);
 			var newInputKey : InputEventKey = InputEventKey.new();
@@ -58,7 +79,7 @@ class SettingKeymap extends Setting:
 			var eventList : Array[InputEvent] = InputMap.action_get_events(action);
 			if(eventList.size()>0 && eventList[0] is InputEventKey):
 				keycode = (eventList[0] as InputEventKey).physical_keycode;
-		super(newPrettyName, c);
+		super(actionName, newPrettyName, c);
 		
 	func setData(v : Variant) -> void:
 		if(v is int):
@@ -73,29 +94,17 @@ class SettingKeymap extends Setting:
 		return keycode;	
 
 ## Exposes [ProjectSettings] settings.
-class SettingProjectSettings extends Settings.SettingStandard:
+class SettingProjectSettings extends Settings.Setting:
 	var settingName : StringName = &"";
-	func _init(projectSettingIdentifier : StringName, name : StringName, c : CATEGORY, newArgs : Dictionary[StringName, Variant] = {}) -> void:
+	func _init(projectSettingIdentifier : StringName, prettyName : StringName, c : CATEGORY, newArgs : Dictionary[StringName, Variant] = {}) -> void:
 		settingName = projectSettingIdentifier;
-		super(name, c, newArgs);
+		super(projectSettingIdentifier, prettyName, c, newArgs);
 	func getData() -> Variant:
 		return ProjectSettings.get_setting(settingName);
 	func setData(v : Variant)->void:
 		ProjectSettings.set_setting(settingName, v);
-## Save the object and add widgets.
-static func registerSetting(name : StringName, cat : CATEGORY, setting : Setting) -> void:
-	match cat:
-		CATEGORY.GAME:
-			Settings.game.set(name, setting);
-		CATEGORY.GRAPHICS:
-			Settings.graphics.set(name, setting);
-		CATEGORY.CAMERA:
-			Settings.camera.set(name, setting);
-		CATEGORY.AUDIO:
-			Settings.audio.set(name, setting);
-		CATEGORY.KEYMAP:
-			Settings.keymap.set(name, setting);
-	SettingsContainerObj.registerSetting(name, cat, setting);
+
+	
 
 class SettingsController extends MarginContainer:
 	const SZ_MARGIN : int = 5;
@@ -104,7 +113,7 @@ class SettingsController extends MarginContainer:
 	var label : RichTextLabel;
 	var subControl : Control;
 	var defaultButton : Button;
-	func _init(displayName : StringName, newSetting : Setting) -> void:
+	func _init(displayName : StringName, newSetting : Setting, args : Dictionary[StringName, Variant]) -> void:
 		setting = newSetting;
 		
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL;
@@ -124,7 +133,20 @@ class SettingsController extends MarginContainer:
 		label.size_flags_stretch_ratio = 3;
 		hbox.add_child(label);
 		var data : Variant = setting.data;
-		if(setting is SettingStandard):
+		## Generate the subcontrol
+		if (setting is SettingDropdown):
+			subControl = OptionButton.new();
+			(subControl as OptionButton).alignment = HORIZONTAL_ALIGNMENT_CENTER;
+			var options : PackedStringArray = (setting as SettingDropdown).getOptions();
+			(subControl as OptionButton).selected = data;
+			for s : StringName in options:
+				(subControl as OptionButton).add_item(s);
+			(subControl as OptionButton).item_selected.connect(setting.setData);
+			(subControl as OptionButton).item_selected.connect(updateDisplay);
+		elif (setting is SettingKeymap):
+			subControl = KeymapButton.new(setting as SettingKeymap);
+			(subControl as KeymapButton).keymapped.connect(setting.setData);
+		else: ## Default setting
 			match typeof(setting.data):
 				TYPE_INT:
 					subControl = SpinBox.new();
@@ -142,21 +164,9 @@ class SettingsController extends MarginContainer:
 					(subControl as Button).toggled.connect(setting.setData);
 					(subControl as Button).toggled.connect(updateDisplay);
 					(subControl as Button).button_pressed = setting.data;
-			for key : StringName in (setting as SettingStandard).args.keys():
-				if subControl.get(key)!=null:
-					subControl.set(key, (setting as SettingStandard).args.get(key));
-		elif (setting is SettingDropdown):
-			subControl = OptionButton.new();
-			(subControl as OptionButton).alignment = HORIZONTAL_ALIGNMENT_CENTER;
-			var options : PackedStringArray = (setting as SettingDropdown).getOptions();
-			(subControl as OptionButton).selected = data;
-			for s : StringName in options:
-				(subControl as OptionButton).add_item(s);
-			(subControl as OptionButton).item_selected.connect(setting.setData);
-			(subControl as OptionButton).item_selected.connect(updateDisplay);
-		elif (setting is SettingKeymap):
-			subControl = KeymapButton.new(setting as SettingKeymap);
-			(subControl as KeymapButton).keymapped.connect(setting.setData);
+		for key : StringName in args.keys():
+			if subControl.get(key)!=null:
+				subControl.set(key, args.get(key));
 		updateDisplay();
 		subControl.size_flags_horizontal = Control.SIZE_EXPAND_FILL;
 		subControl.size_flags_stretch_ratio = 8;
@@ -172,7 +182,11 @@ class SettingsController extends MarginContainer:
 		setting.setDefault();
 		updateDisplay();
 	func updateDisplay(_discard : Variant = null) -> void:
-		if(setting is SettingStandard):
+		if(setting is SettingDropdown):
+			(subControl as OptionButton).select(setting.data as int);
+		elif(setting is SettingKeymap):
+			(subControl as KeymapButton).setKeyText();
+		else:
 			match typeof(setting.data):
 				TYPE_INT:
 					(subControl as SpinBox).value = setting.data;
@@ -182,10 +196,6 @@ class SettingsController extends MarginContainer:
 				TYPE_BOOL:
 					(subControl as Button).button_pressed = setting.data;
 					(subControl as Button).text = str(setting.data as bool);
-		elif(setting is SettingDropdown):
-			(subControl as OptionButton).select(setting.data as int);
-		elif(setting is SettingKeymap):
-			(subControl as KeymapButton).setKeyText();
 class KeymapButton extends Button:
 	var timer : float = 0;
 	const TIMERMAX : float = 5;
@@ -219,8 +229,7 @@ class KeymapButton extends Button:
 			awaitInput(false);
 			GlobalControl.root.set_input_as_handled()
 	signal keymapped;
-# VISUAL SCENE CONTROLS
-static var SettingsContainerObj : SettingsContainer = SettingsContainer.new();
+
 
 class SettingsContainer extends Panel:
 	var tabContainer : TabContainer;
@@ -246,13 +255,13 @@ class SettingsContainer extends Panel:
 			tabsVboxes[i] = VBoxContainer.new();
 			tabs[i].add_child(tabsVboxes[i]);
 			tabsVboxes[i].size_flags_horizontal = Control.SIZE_EXPAND_FILL;
-	func registerSetting(newName : StringName, cat : CATEGORY, newSetting : Setting)->void:
-		tabsVboxes[cat].add_child(SettingsController.new(newName, newSetting));
+	func registerSetting(newName : StringName, c : CATEGORY, newSetting : Setting, args : Dictionary[StringName, Variant])->void:
+		tabsVboxes[c].add_child(SettingsController.new(newName, newSetting, args));
 
 ## Visually update every setting in every category.
 static func visualUpdateAll() -> void:
-	for i : int in SettingsContainerObj.tabsVboxes.size():
-		for s : SettingsController in SettingsContainerObj.tabsVboxes[i].get_children():
+	for i : int in settingsContainerInstance.tabsVboxes.size():
+		for s : SettingsController in settingsContainerInstance.tabsVboxes[i].get_children():
 			s.updateDisplay();
 
 ## Write all settings to [param path]

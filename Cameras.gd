@@ -67,65 +67,17 @@ static var keyInvertHorizontal : bool = false;
 static var keySensitivityVertical : float = 1.0;
 static var keySensitivityHorizontal : float = 1.0;
 static func global_init() -> void:
-	mouseInvertVerticalObj.new(&"Mouse Invert Vertical", Settings.CATEGORY.CAMERA);
-	mouseInvertHorizontalObj.new(&"Mouse Invert Horizontal", Settings.CATEGORY.CAMERA);
-	mouseSensitivityVerticalObj.new(&"Mouse Sensitivity Vertical");
-	mouseSensitivityHorizontalObj.new(&"Mouse Sensitivity Horizontal");
-	keyInvertVerticalObj.new(&"Key Invert Vertical", Settings.CATEGORY.CAMERA);
-	keyInvertHorizontalObj.new(&"Key Invert Horizontal", Settings.CATEGORY.CAMERA);
-	keySensitivityVerticalObj.new(&"Key Sensitivity Vertical");
-	keySensitivityHorizontalObj.new(&"Key Sensitivity Horizontal");
+	Settings.SettingGDScriptProperty.new(Cameras, &"mouseInvertHorizontal", &"Mouse Invert Horizontal", Settings.CATEGORY.CAMERA);
+	Settings.SettingGDScriptProperty.new(Cameras, &"mouseInvertVertical", &"Mouse Invert Vertical", Settings.CATEGORY.CAMERA);
+	Settings.SettingGDScriptProperty.new(Cameras, &"mouseSensitivityVertical", &"Mouse Sensitivity Vertical", Settings.CATEGORY.CAMERA, CAMERASPEEDS);
+	Settings.SettingGDScriptProperty.new(Cameras, &"mouseSensitivityHorizontal", &"Mouse Sensitivity Vertical", Settings.CATEGORY.CAMERA, CAMERASPEEDS);
+	Settings.SettingGDScriptProperty.new(Cameras, &"keyInvertVertical", &"Key Invert Vertical", Settings.CATEGORY.CAMERA);
+	Settings.SettingGDScriptProperty.new(Cameras, &"keyInvertHorizontal", &"Key Invert Horizontal", Settings.CATEGORY.CAMERA);
+	Settings.SettingGDScriptProperty.new(Cameras, &"keySensitivityVertical", &"Key Sensitivity Vertical", Settings.CATEGORY.CAMERA, CAMERASPEEDS);
+	Settings.SettingGDScriptProperty.new(Cameras, &"keySensitivityHorizontal", &"Key Sensitivity Vertical", Settings.CATEGORY.CAMERA, CAMERASPEEDS);
 const CAMERASPEEDS : Dictionary[StringName, Variant] = {
 	"min_value" = 0.1,
 	"max_value" = 3.0,
 	"step" = 0.1,
 	"exp_edit" = true
 }
-class mouseInvertVerticalObj extends Settings.SettingStandard:
-	func getData() -> bool:
-		return Cameras.mouseInvertVertical;
-	func setData(v : Variant) -> void:
-		Cameras.mouseInvertVertical = v as bool;
-class mouseInvertHorizontalObj extends Settings.SettingStandard:
-	func getData() -> bool:
-		return Cameras.mouseInvertHorizontal;
-	func setData(v : Variant) -> void:
-		Cameras.mouseInvertHorizontal = v as bool;
-class mouseSensitivityVerticalObj extends Settings.SettingStandard:
-	func _init(newName : StringName) -> void:
-		super(newName, Settings.CATEGORY.CAMERA, Cameras.CAMERASPEEDS);
-	func getData() -> Variant:
-		return Cameras.mouseSensitivityVertical;
-	func setData(v : Variant) -> void:
-		Cameras.mouseSensitivityVertical = v as float;
-class mouseSensitivityHorizontalObj extends Settings.SettingStandard:
-	func _init(newName : StringName) -> void:
-		super(newName, Settings.CATEGORY.CAMERA, Cameras.CAMERASPEEDS);
-	func getData() -> Variant:
-		return Cameras.mouseSensitivityHorizontal;
-	func setData(v : Variant) -> void:
-		Cameras.mouseSensitivityHorizontal = v as float;
-class keyInvertVerticalObj extends Settings.SettingStandard:
-	func getData() -> bool:
-		return Cameras.keyInvertVertical;
-	func setData(v : Variant) -> void:
-		Cameras.keyInvertVertical = v as bool;
-class keyInvertHorizontalObj extends Settings.SettingStandard:
-	func getData() -> bool:
-		return Cameras.keyInvertHorizontal;
-	func setData(v : Variant) -> void:
-		Cameras.keyInvertHorizontal = v as bool;
-class keySensitivityVerticalObj extends Settings.SettingStandard:
-	func _init(newName : StringName) -> void:
-		super(newName, Settings.CATEGORY.CAMERA, Cameras.CAMERASPEEDS);
-	func getData() -> Variant:
-		return Cameras.keySensitivityVertical;
-	func setData(v : Variant) -> void:
-		Cameras.keySensitivityVertical = v as float;
-class keySensitivityHorizontalObj extends Settings.SettingStandard:
-	func _init(newName : StringName) -> void:
-		super(newName, Settings.CATEGORY.CAMERA, Cameras.CAMERASPEEDS);
-	func getData() -> Variant:
-		return Cameras.keySensitivityHorizontal;
-	func setData(v : Variant) -> void:
-		Cameras.keySensitivityHorizontal = v as float;
