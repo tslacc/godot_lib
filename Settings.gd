@@ -149,15 +149,9 @@ class SettingsController extends MarginContainer:
 		else: ## Default setting
 			match typeof(setting.data):
 				TYPE_INT:
-					subControl = SpinBox.new();
-					(subControl as SpinBox).alignment = HORIZONTAL_ALIGNMENT_CENTER;
-					(subControl as SpinBox).value = data;
-					(subControl as SpinBox).value_changed.connect(setting.setData);
+					subControl = newSpinBox(setting, data);
 				TYPE_FLOAT:
-					subControl = SpinBox.new();
-					(subControl as SpinBox).alignment = HORIZONTAL_ALIGNMENT_CENTER;
-					(subControl as SpinBox).value = data;
-					(subControl as SpinBox).value_changed.connect(setting.setData);
+					subControl = newSpinBox(setting, data);
 				TYPE_BOOL:
 					subControl = Button.new();
 					(subControl as Button).toggle_mode = true;
@@ -176,7 +170,15 @@ class SettingsController extends MarginContainer:
 		defaultButton.text = &"Default";
 		defaultButton.pressed.connect(setDefault);
 		hbox.add_child(defaultButton);
-		
+	func newSpinBox(newSetting : Setting, data : Variant = null)-> SpinBox:
+		if (data == null):
+			data = newSetting.getData();
+		var s : SpinBox = SpinBox.new();
+		s.alignment = HORIZONTAL_ALIGNMENT_CENTER;
+		s.value = data;
+		s.select_all_on_focus = true;
+		s.value_changed.connect(setting.setData);
+		return s;
 	## Set default for [member object] and update the displays
 	func setDefault() -> void:
 		setting.setDefault();
@@ -236,12 +238,15 @@ class SettingsContainer extends Panel:
 	const ANCHORS_TABCONTAINER : PackedFloat32Array = [0.1,0.1,0.9,0.9];
 	var tabs : Array[ScrollContainer];
 	var tabsVboxes : Array[VBoxContainer];
+	var controls : Array[Array];
 	func _init() -> void:
 		name = &"SettingsPanel";
 		process_mode = Node.PROCESS_MODE_ALWAYS;
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);
 		
-		tabContainer = libcommoncontrols.LCCTabContainer.new();
+		controls.resize(Settings.CATEGORY.size());
+		
+		tabContainer = TabContainer.new();
 		add_child(tabContainer);
 		for i : int in 4:
 			tabContainer.set_anchor(i, ANCHORS_TABCONTAINER[i]);
@@ -249,6 +254,8 @@ class SettingsContainer extends Panel:
 		tabsVboxes.resize(Settings.CATEGORY.size());
 		for i: int in Settings.CATEGORY.size():
 			tabs[i] = (ScrollContainer.new());
+			(tabs[i] as ScrollContainer).follow_focus = true;
+			tabs[i].focus_behavior_recursive=Control.FOCUS_BEHAVIOR_ENABLED;
 			tabs[i].name = (CATEGORY.keys()[i] as String).to_pascal_case();
 			tabContainer.add_child(tabs[i]);
 	
@@ -256,8 +263,58 @@ class SettingsContainer extends Panel:
 			tabs[i].add_child(tabsVboxes[i]);
 			tabsVboxes[i].size_flags_horizontal = Control.SIZE_EXPAND_FILL;
 	func registerSetting(newName : StringName, c : CATEGORY, newSetting : Setting, args : Dictionary[StringName, Variant])->void:
-		tabsVboxes[c].add_child(SettingsController.new(newName, newSetting, args));
-
+		var newController : SettingsController = SettingsController.new(newName, newSetting, args)
+		tabsVboxes[c].add_child(newController);
+		controls[c].push_back(newController);
+	## current tab is known as tabContainer.current_tab
+	var focusRow : int = -1;
+	var focusCol : int = 0;
+	func _input(event: InputEvent) -> void:
+		if(event.is_action_pressed(&"ui_cancel")&&GlobalControl.root.gui_get_focus_owner()!=null):
+			focusRow = -1;
+			focusCol = 0;
+			GlobalControl.root.gui_release_focus();
+			GlobalControl.root.set_input_as_handled();
+		if(event.is_action_pressed(&"ui_left", true)||event.is_action_pressed(&"move_left", true)):
+			select(-1,0)
+			GlobalControl.root.set_input_as_handled();
+		elif(event.is_action_pressed(&"ui_right", true)||event.is_action_pressed(&"move_right", true)):
+			select(1, 0)
+			GlobalControl.root.set_input_as_handled();
+		elif(event.is_action_pressed(&"ui_down", true)||event.is_action_pressed(&"move_back", true)):
+			select(0, -1)
+			GlobalControl.root.set_input_as_handled();
+		elif(event.is_action_pressed(&"ui_up", true)||event.is_action_pressed(&"move_forward", true)):
+			select(0, 1)
+			GlobalControl.root.set_input_as_handled();
+	func select(dx : int, dy : int)->void:
+		print("[%s, %s]+[%s, %s]"%[focusRow, focusCol, dx, dy])
+		focusCol+=dx;
+		if(dx>0&&focusRow==-1):
+			tabContainer.select_next_available();
+			focusCol = 0;
+			GlobalControl.root.gui_release_focus();
+		elif(dx<0&&focusRow==-1):
+			tabContainer.select_previous_available();
+			focusCol = 0;
+			GlobalControl.root.gui_release_focus();
+		if(focusCol<0||1<focusCol):
+			focusCol = 0;
+			focusRow = -1;
+			GlobalControl.root.gui_release_focus();
+		focusRow = clamp(focusRow-dy, -1, controls[tabContainer.current_tab].size()-1)
+		if(focusRow!=-1):
+			var subControl : Control = (controls[tabContainer.current_tab][focusRow] as SettingsController).subControl;
+			if(focusCol == 0):
+				if(subControl is SpinBox):
+					(subControl as SpinBox).get_line_edit().grab_focus();
+				else:
+					subControl.grab_focus()
+			else:
+				(controls[tabContainer.current_tab][focusRow] as SettingsController).defaultButton.grab_focus(false);
+		else:
+			GlobalControl.root.gui_release_focus();
+		print("=[%s, %s]"%[focusRow, focusCol])
 ## Visually update every setting in every category.
 static func visualUpdateAll() -> void:
 	for i : int in settingsContainerInstance.tabsVboxes.size():

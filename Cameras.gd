@@ -11,7 +11,7 @@ class Camera3DCharacter extends Camera3D:
 @abstract class AbstractCameraRig3D extends SpringArm3D:
 	var camera : Camera3D;
 	var subject : Node3D;
-	func _init(newSubject: Node3D) -> void:
+	func _init(newSubject: Node3D=null) -> void:
 		subject = newSubject;
 		Cameras.AbstractCameraRig3DList.append(self);
 
@@ -22,7 +22,7 @@ class Camera3DCharacter extends Camera3D:
 ## Intended to handle Springarm3D nodes.
 class CameraRigCharacter3D extends AbstractCameraRig3D:
 	var inputVec : Vector2;
-	func _init(newSubject: Node3D, newCamera : Camera3D = null) -> void:
+	func _init(newSubject: Node3D = null, newCamera : Camera3D = null) -> void:
 		if(newCamera==null):
 			camera = Cameras.Camera3DCharacter.new();
 		else:
@@ -31,6 +31,7 @@ class CameraRigCharacter3D extends AbstractCameraRig3D:
 		super(newSubject);
 	func _ready() -> void:
 		shape = SphereShape3D.new();
+		(shape as SphereShape3D).radius=0.2
 		spring_length = 5.0;
 	func _process(delta: float) -> void:
 		var rotateVecKey : Vector2 = delta*2048.0*Vector2(Input.get_axis(&"camera_right", &"camera_left"), Input.get_axis(&"camera_down", &"camera_up"));
