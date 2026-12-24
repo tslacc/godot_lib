@@ -36,8 +36,8 @@ static func requestPauseMenu(b : bool = true) -> void:
 		Player.root.add_child.call_deferred(Player.pauseMenu);
 	else:
 		Player.root.remove_child.call_deferred(Player.pauseMenu);
-static func collectItem(id : int)->void:
-	Player.inventory_int[id]+=1;
+static func collectItem(id : int, count : int = 1)->void:
+	Player.inventory_int[id]+=count;
 	print("Collected item %s\n%s"%[id, Player.inventory_int]);
 	return;
 class PauseMenu extends Node:

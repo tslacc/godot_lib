@@ -8,9 +8,9 @@ var interactColliderAutomatic : Area3D;
 
 func _init()->void:
 	name = &"Character3D";
-	visualInstance = getVisualInstance();
 	cameraRig = Cameras.CameraRigCharacter3D.new();
-	physicsBody = RigidBody3DCharacter.new(cameraRig, visualInstance, 50, 2, 0.5)
+	physicsBody = RigidBody3DCharacter.new(cameraRig, 50, 2, 0.5)
+	visualInstance = Character3DVisualInstance.new(physicsBody);
 	## TODO Make the camera subject something controlled by the Character3D
 	cameraRig.subject = physicsBody;
 	interactColliderAutomatic = Area3D.new();
@@ -20,14 +20,6 @@ func _init()->void:
 	physicsBody.add_child.call_deferred(interactColliderAutomatic);
 	add_child.call_deferred(cameraRig);
 	add_child.call_deferred(physicsBody);;
-## TODO Temp func for testing, update with real visuals later
-func getVisualInstance() -> MeshInstance3D:
-	var result : MeshInstance3D = MeshInstance3D.new();
-	var shape : CapsuleMesh = CapsuleMesh.new();
-	result.mesh = shape;
-	shape.height = 2;
-	shape.radius = 0.5;
-	return result;
 func getInteractCollider() -> CollisionShape3D:
 	var result : CollisionShape3D = CollisionShape3D.new();
 	var shape : CylinderShape3D = CylinderShape3D.new();
