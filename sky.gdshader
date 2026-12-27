@@ -4,13 +4,14 @@ shader_type sky;
 group_uniforms sun;
 uniform vec3 sunColor : source_color = vec3(0.851,0.566,0.282);
 uniform float sunAmplify : hint_range(1, 20, 1) = 10.0;
-uniform float sunDiameter : hint_range(0.00001,0.00010,0.00001) = 0.00008;
+uniform float sunRadius : hint_range(0.00001,0.001,0.00001) = 0.0008;
 uniform vec3 sunHaloColor : source_color = vec3(0.851);
-uniform float sunHaloAmplify : hint_range(0, 20, 0.5) = 10.0;
-uniform float sunHaloFalloff : hint_range(128,2048,0.00001) = 1048;
+uniform float sunHaloAmplify : hint_range(0, 20, 0.5) = 1.0;
+uniform float sunHaloFalloff : hint_range(128,4096,0.00001) = 2048;
 group_uniforms moon;
 uniform vec3 moonColor : source_color = vec3(1.0);
-uniform float moonDiameter : hint_range(0.00001,0.00010,0.00001)= 0.00007;
+uniform float moonAmplify : hint_range(1, 20, 1) = 8.0;
+uniform float moonRadius : hint_range(0.00001,0.0010,0.00001)= 0.00075;
 uniform vec3 moonHaloColor : source_color = vec3(0.851);
 uniform float moonHaloFalloff :  hint_range(128,2048,0.00001) = 512;
 uniform float moonHaloMult : hint_range(0,1,0.05) = 0.5;
@@ -32,23 +33,32 @@ void sky() {
 		COLOR = texture(RADIANCE, EYEDIR).rgb;
 	} else if (AT_CUBEMAP_PASS){
 		vec3 result = vec3(0.00);
+		float sunCentralMask = 0.0;
+		float moonCentralMask = 0.0;
+		float sunPower = 0.0;
 		if(LIGHT0_ENABLED){
-			result += dayColor*clamp((LIGHT0_DIRECTION.y+0.7), 0,1);
+			sunCentralMask = ATT(dot(EYEDIR, LIGHT0_DIRECTION), 1.0-sunRadius, 4096.0);
+			// TODO Result should be scaled on how bright the sun is at the moment, i.e. eclipse
+			//result += dayColor*clamp((LIGHT0_DIRECTION.y+0.7), 0,1);
 			//Dawn/dusk color
-			result += horizonColor*atanRingMask(LIGHT0_DIRECTION.y, 0, horizonThreshold, 32)*max(0,dot(LIGHT0_DIRECTION, EYEDIR)+0.5-EYEDIR.y);
-			//Sun disk
-			result += sunColor*sunAmplify*step(1.0-sunDiameter, dot(EYEDIR, LIGHT0_DIRECTION))*ATT(LIGHT0_DIRECTION.y, 0.1, 128.0);
+			
 			//Sun halo
-			result += sunHaloColor*sunHaloAmplify*max(0,pow(dot(EYEDIR, LIGHT0_DIRECTION), sunHaloFalloff))*ATT(LIGHT0_DIRECTION.y, -0.1, 64.0);
+			//result += sunHaloColor*sunHaloAmplify*max(0,pow(dot(EYEDIR, LIGHT0_DIRECTION), sunHaloFalloff))*ATT(LIGHT0_DIRECTION.y, -0.1, 64.0);
 			//Sun secondary halo
-			result += sunHaloColor*atanRingMask(dot(LIGHT0_DIRECTION, EYEDIR), 0.95, 0.01, 8)*ATT(LIGHT0_DIRECTION.y, -0.1, 64.0);
+			//result += sunHaloColor*atanRingMask(dot(LIGHT0_DIRECTION, EYEDIR), 0.95, 0.01, 8)*ATT(LIGHT0_DIRECTION.y, -0.1, 64.0);
+			sunPower+=clamp((LIGHT0_DIRECTION.y+0.7), 0,1);
 		}
+		vec3 moonColorF = vec3(0.0);
 		if (LIGHT1_ENABLED){
-			//Moon disk/halo
-			result += nightColor*step(0, LIGHT1_DIRECTION.y)*(LIGHT1_DIRECTION.y)*0.01;
-			result += moonColor*step(1.0-moonDiameter, dot(EYEDIR, LIGHT1_DIRECTION))*clamp(LIGHT1_DIRECTION.y+0.3, 0, 1);
-			result += moonHaloColor*moonHaloMult*max(0,pow(dot(EYEDIR, LIGHT1_DIRECTION), moonHaloFalloff*(1.0-0.9*max(0, LIGHT1_DIRECTION.y))))*max(0, LIGHT1_DIRECTION.y+0.1);
+			moonColorF = moonColor*(dot(LIGHT0_DIRECTION, -LIGHT1_DIRECTION)/2.0+.5);
+			moonCentralMask = ATT(dot(EYEDIR, LIGHT1_DIRECTION), 1.0-moonRadius, 4096.0)*ATT(LIGHT1_DIRECTION.y, -1.0, 4096.0);
+			sunPower+=-0.9*ATT(dot(LIGHT0_DIRECTION, LIGHT1_DIRECTION), 1.0-sunRadius, 4096.0);			
 		}
+
+		result += max(0,(sunCentralMask-moonCentralMask))*sunColor*sunAmplify;
+		result += moonCentralMask*moonColorF*moonAmplify;
+		result += dayColor*sunPower;
+		result += horizonColor*atanRingMask(LIGHT0_DIRECTION.y, 0, horizonThreshold, 32)*max(0,dot(LIGHT0_DIRECTION, EYEDIR)+0.5-EYEDIR.y)*sunPower;
 		if(rainbowAmplify>0.0 || true){
 			#define rainbowPos (dot(EYEDIR, vec3(-LIGHT0_DIRECTION.x, LIGHT0_DIRECTION.y, -LIGHT0_DIRECTION.z)))
 			#define rainbowMask (ATT(rainbowPos, (1.0-rainbowRadius)-rainbowWidth, rainbowSharpness)-ATT(rainbowPos, (1.0-rainbowRadius), rainbowSharpness))
