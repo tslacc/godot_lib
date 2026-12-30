@@ -1,0 +1,86 @@
+[gd_scene format=3 uid="uid://cs3d6sb5fwnue"]
+
+[ext_resource type="Shader" uid="uid://eec1iwiy84uj" path="res://Assets/Shaders/demo/water_shader.gdshader" id="1_on1bg"]
+[ext_resource type="Script" uid="uid://dnhh6lgs2yqdq" path="res://Assets/Scenes/test/waterlab/waterFluidSim.gd" id="2_on1bg"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_y5cmf"]
+size = Vector3(50, 0.1, 50)
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_j43el"]
+sky_top_color = Color(0.26789346, 0.4430106, 0.7395773, 1)
+
+[sub_resource type="Sky" id="Sky_on1bg"]
+sky_material = SubResource("ProceduralSkyMaterial_j43el")
+
+[sub_resource type="Environment" id="Environment_3sukv"]
+background_mode = 2
+sky = SubResource("Sky_on1bg")
+glow_enabled = true
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_silhl"]
+albedo_color = Color(0, 0, 0, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_acllv"]
+material = SubResource("StandardMaterial3D_silhl")
+size = Vector2(50, 50)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_4kghg"]
+frequency = 0.041
+
+[sub_resource type="NoiseTexture3D" id="NoiseTexture3D_j43el"]
+noise = SubResource("FastNoiseLite_4kghg")
+
+[sub_resource type="FogMaterial" id="FogMaterial_eu1m6"]
+density_texture = SubResource("NoiseTexture3D_j43el")
+
+[sub_resource type="Texture2DRD" id="Texture2DRD_3sukv"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8f66i"]
+render_priority = 0
+shader = ExtResource("1_on1bg")
+shader_parameter/albedo = Color(0.5063, 0.60341, 0.83, 1)
+shader_parameter/metalic = 0.8
+shader_parameter/roughness = 0.2
+shader_parameter/effect_texture = SubResource("Texture2DRD_3sukv")
+shader_parameter/effect_texture_size = Vector2(0, 0)
+shader_parameter/normalSampleStride = 0.1
+
+[sub_resource type="QuadMesh" id="QuadMesh_ogtld"]
+material = SubResource("ShaderMaterial_8f66i")
+subdivide_width = 512
+subdivide_depth = 512
+orientation = 1
+
+[node name="WaterLab" type="Area3D" unique_id=1154973642]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=621894400]
+shape = SubResource("BoxShape3D_y5cmf")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1900131132]
+transform = Transform3D(1, 0, 0, 0, 0.89319646, 0.44966668, 0, -0.44966668, 0.89319646, 0, 4.423064, 12.82172)
+current = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=472555946]
+environment = SubResource("Environment_3sukv")
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1233301540]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.9799211, 0)
+visible = false
+mesh = SubResource("PlaneMesh_acllv")
+
+[node name="FogVolume" type="FogVolume" parent="." unique_id=858927400]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9.520996)
+visible = false
+size = Vector3(50, 1, 50)
+material = SubResource("FogMaterial_eu1m6")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1998887261]
+transform = Transform3D(50, 0, 0, 0, 0.99959517, 1.4226265, 0, -0.028452575, 49.97976, 0, 0, 0)
+extra_cull_margin = 1024.0
+mesh = SubResource("QuadMesh_ogtld")
+script = ExtResource("2_on1bg")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=666139013]
+transform = Transform3D(0.5094181, -0.8605192, 0, 0.8605192, 0.5094181, 0, 0, 0, 1, 0, 0, 0)
